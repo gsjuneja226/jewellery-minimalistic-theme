@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Package,
@@ -42,10 +42,29 @@ const ADMIN_NAV = [
 
 export function AdminLayout({ children }: AdminLayoutProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
+
+  if (pathname === "/admin/login") {
+    return <>{children}</>;
+  }
+
+  const handleLogout = async () => {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.push("/admin/login");
+    router.refresh();
+  };
 
   return (
     <div className="min-h-screen bg-warm-white text-espresso flex flex-col md:flex-row">
+      {/* Mobile Backdrop */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/30 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
       {/* Mobile Header Bar */}
       <div className="md:hidden flex items-center justify-between p-4 bg-white border-b border-[#E7DCC6] sticky top-0 z-50">
         <div className="flex items-center gap-3">
@@ -72,7 +91,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
 
       {/* Sidebar Navigation */}
       <aside
-        className={`fixed md:sticky top-0 inset-y-0 left-0 z-40 w-64 bg-soft-cream/70 border-r border-[#E7DCC6] flex flex-col justify-between transition-transform duration-300 md:translate-x-0 ${
+        className={`fixed md:sticky top-0 inset-y-0 left-0 z-40 w-64 md:h-screen bg-soft-cream border-r border-[#E7DCC6] flex flex-col justify-between transition-transform duration-300 md:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -137,9 +156,15 @@ export function AdminLayout({ children }: AdminLayoutProps) {
             </Link>
             <div className="flex items-center justify-between p-2 text-brown-text/70">
               <span className="truncate">admin@phabulous.com</span>
-              <Link href="/admin/login" className="hover:text-red-700" title="Logout">
-                <LogOut className="w-4 h-4 text-brown-text/60" />
-              </Link>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="hover:text-red-700 p-1 rounded transition-colors"
+                title="Logout"
+                aria-label="Logout"
+              >
+                <LogOut className="w-4 h-4 text-brown-text/60 hover:text-red-700" />
+              </button>
             </div>
           </div>
         </div>

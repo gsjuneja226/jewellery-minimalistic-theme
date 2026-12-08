@@ -3,21 +3,45 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Lock, Mail, ArrowRight, ShieldCheck } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Lock, Mail, ArrowRight, Eye, EyeOff, AlertCircle } from "lucide-react";
 
-export default function AdminLoginPage() {
+function AdminLoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = React.useState("admin@phabulous.com");
-  const [password, setPassword] = React.useState("••••••••••••");
+  const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [error, setError] = React.useState("");
   const [loading, setLoading] = React.useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
     setLoading(true);
-    setTimeout(() => {
-      router.push("/admin");
-    }, 400);
+
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error || "Invalid password.");
+        setLoading(false);
+        return;
+      }
+
+      const nextPath = searchParams.get("next");
+      const safeNext = nextPath && nextPath.startsWith("/admin") ? nextPath : "/admin";
+      router.push(safeNext);
+      router.refresh();
+    } catch {
+      setError("Network error. Please try again.");
+      setLoading(false);
+    }
   };
 
   return (
@@ -38,9 +62,16 @@ export default function AdminLoginPage() {
             Operations & Admin Portal
           </span>
           <p className="text-xs text-brown-text/80 font-sans mt-1">
-            Sign in with authorized staff credentials to access orders, catalogue, and GST reports.
+            Enter your admin password to access orders, catalogue, and GST reports.
           </p>
         </div>
+
+        {error && (
+          <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-sans">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
 
         {/* Login Form */}
         <form onSubmit={handleSubmit} className="space-y-4 font-sans">
@@ -62,24 +93,34 @@ export default function AdminLoginPage() {
 
           <div className="space-y-1">
             <label className="text-xs font-medium text-espresso block">
-              Security Key / Password
+              Admin Password
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-brown-text/60 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-10 pl-9 pr-3 rounded-lg border border-[#E7DCC6] text-xs text-espresso focus:outline-none focus:border-espresso bg-soft-cream/30"
+                placeholder="Enter admin password"
+                className="w-full h-10 pl-9 pr-10 rounded-lg border border-[#E7DCC6] text-xs text-espresso focus:outline-none focus:border-espresso bg-soft-cream/30"
                 required
+                autoFocus
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-brown-text/60 hover:text-espresso"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 rounded-full bg-espresso text-white text-xs font-semibold hover:bg-espresso/95 transition-colors flex items-center justify-center gap-2 shadow-xs"
+            className="w-full py-2.5 rounded-full bg-espresso text-white text-xs font-semibold hover:bg-espresso/95 transition-colors flex items-center justify-center gap-2 shadow-xs disabled:opacity-60"
           >
             <span>{loading ? "Verifying..." : "Sign In to Admin Dashboard"}</span>
             <ArrowRight className="w-4 h-4" />
@@ -96,5 +137,19 @@ export default function AdminLoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function AdminLoginPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center p-4 text-xs text-brown-text font-sans">
+          Loading admin login...
+        </div>
+      }
+    >
+      <AdminLoginForm />
+    </React.Suspense>
   );
 }
